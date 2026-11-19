@@ -113,10 +113,13 @@ MainWindow::MainWindow(QWidget *parent) :
     loghlay->addWidget(chkSuppressPolling);
     loghlay->addStretch(1);
 
+    QFontMetrics fm = QFontMetrics(font());
+    int fh = fm.height();
+    qDebug() << "font height" << fh;
 
     mTree = new QTreeWidget();
     mTree->setMinimumWidth(250);
-    mTree->setMinimumHeight(100);
+    mTree->setMinimumHeight(fh * 8);
     mTree->setAnimated(true);
     mTree->setColumnCount(4);
     QStringList labels;
@@ -226,6 +229,7 @@ MainWindow::MainWindow(QWidget *parent) :
     mGraphBox->setLayout(graphLay);
 
     mNodeWidget = new QStackedWidget;
+    mNodeWidget->setMinimumWidth(fh * 30);
 
     mainLayout = new QGridLayout;
     mainLayout->setColumnStretch(1, 1);

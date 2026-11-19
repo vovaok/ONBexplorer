@@ -29,7 +29,7 @@ DEFINES += ONB_UDP
 DEFINES += ONB_VIRTUAL
 
 COMPONENTS = $$(COMPONENTS5)
-message($$COMPONENTS)
+#message($$DESTDIR)
 
 include($$COMPONENTS/onb/onb.pri)
 include($$COMPONENTS/commlib/commlib.pri)

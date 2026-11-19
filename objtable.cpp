@@ -71,6 +71,8 @@ void ObjTable::updateTable()
             if (info->flags() & ObjectInfo::Function)
             {
                 QPushButton *btn = new QPushButton(name);
+//                btn->setAutoFillBackground(true);
+                m_model.setData(m_model.index(i, 0), ""); // clear text behind the button
                 setIndexWidget(m_model.index(i, 0), btn);
                 if (info->flags() & ObjectInfo::Read) // na samom dele Write, no tut naoborot)
                     connect(btn, &QPushButton::clicked, [this, name](){if (m_device) m_device->sendObject(name);});
