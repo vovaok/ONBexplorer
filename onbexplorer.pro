@@ -17,7 +17,7 @@ CONFIG(release,debug|release) {
 }
 
 CONFIG(static, static|shared) {
-    DESTDIR = $$DESTDIR/../bin
+    DESTDIR = $$PWD/bin
 }
 
 CONFIG += c++17
