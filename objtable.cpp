@@ -53,7 +53,7 @@ void ObjTable::updateTable()
             if (info)
             {
                 root->appendRow(createRow(info));
-                if (info->isWritable() && !info->isInvokable()) // read-write naoborot
+                if (info->isWritable() && !(info->isInvokable() && info->isReadable())) // read-write naoborot
                 {
                     if (info->isVolatile() && !info->isBuffer())
                         m_device->autoRequest(info->name(), -1); // request autoRequest
@@ -68,7 +68,7 @@ void ObjTable::updateTable()
         {
             ObjectInfo *info = m_device->objectInfo(i);
             QString name = info->name();
-            if (info->flags() & ObjectInfo::Function)
+            if (info->isInvokable() && !info->isVolatile())
             {
                 QPushButton *btn = new QPushButton(name);
 //                btn->setAutoFillBackground(true);
@@ -101,7 +101,10 @@ QList<QStandardItem *> ObjTable::createRow(ObjectInfo *info)
     QString name = info->name();
 
     QStandardItem *nameItem = new QStandardItem(name);
-    nameItem->setData(info->id(), Qt::UserRole);
+    ObjectInfo *poi;
+    for (poi=info; poi->parentObject(); poi=poi->parentObject());
+    int idx = poi->id();
+    nameItem->setData(idx, Qt::UserRole);
     nameItem->setEditable(false);
 
     QString wt = QMetaType::typeName(info->wType());
@@ -266,7 +269,7 @@ void ObjTable::itemChanged(QStandardItem *item)
             item = m_model.itemFromIndex(item->index().siblingAtColumn(0));
         updateItem(m_model.invisibleRootItem(), item->text(), val);
 
-        if (!(info->flags() & ObjectInfo::Function))
+        if (info->isVolatile() || !info->isInvokable())
             m_device->sendObject(info->name());
     }
 }

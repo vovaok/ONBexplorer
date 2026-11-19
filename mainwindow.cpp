@@ -1,9 +1,10 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 
-MainWindow::MainWindow(QWidget *parent) :
+MainWindow::MainWindow(bool minimized, QWidget *parent) :
     QMainWindow(parent),
     ui(new Ui::MainWindow),
+    m_minimized(minimized),
     upg(0L),
     sent(0),
     received(0),
@@ -267,16 +268,16 @@ MainWindow::MainWindow(QWidget *parent) :
         }
     });
 
-    QLineEdit *cedit = new QLineEdit();
-    QPushButton *ubtn = new QPushButton("Upgrade");
-    connect(ubtn, &QPushButton::clicked, [=](bool)
-    {
-        unsigned long cid = cedit->text().toInt(nullptr, 16);
-        qDebug() << QString().sprintf("Try upgrade 0x%08X", cid);
-        this->upgrade(usbMaster, cid);
-    });
-    ui->mainToolBar->addWidget(cedit);
-    ui->mainToolBar->addWidget(ubtn);
+//    QLineEdit *cedit = new QLineEdit();
+//    QPushButton *ubtn = new QPushButton("Upgrade");
+//    connect(ubtn, &QPushButton::clicked, [=](bool)
+//    {
+//        unsigned long cid = cedit->text().toInt(nullptr, 16);
+//        qDebug() << QString().sprintf("Try upgrade 0x%08X", cid);
+//        this->upgrade(usbMaster, cid);
+//    });
+//    ui->mainToolBar->addWidget(cedit);
+//    ui->mainToolBar->addWidget(ubtn);
 
     QSettings sets;
     firmwareDir = sets.value("firmwareFolder", "d:/projects/iar").toString();
@@ -863,8 +864,15 @@ void MainWindow::onGlobalMessage(unsigned char aid)
 }
 //---------------------------------------------------------------------------
 
-void MainWindow::upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress)
+//void MainWindow::upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress)
+void MainWindow::upgrade(ObjnetDevice *dev, bool all)
 {
+    if (!dev)
+        return;
+    ObjnetMaster *master = dev->master();
+    uint32_t classId = dev->classId();
+    uint8_t netAddress = all? 0: dev->netAddress();
+
     if (master)
     {
         QByteArray fw;
@@ -913,6 +921,24 @@ void MainWindow::upgrade(ObjnetMaster *master, unsigned long classId, unsigned c
 
         if (filename.isEmpty())
         {
+            filename = QFileDialog::getOpenFileName(nullptr, "Выберите файл прошивки", {}, "*.bin");
+            QFile f(filename);
+            if (f.exists())
+            {
+                f.open(QIODevice::ReadOnly);
+                fw = f.readAll();
+                f.close();
+                qDebug() << fw.size();
+                if (!UpgradeWidget::checkClass(fw, classId))
+                {
+                    filename.clear();
+                    QMessageBox::critical(nullptr, "Ошибка", "Файл прошивки не подходит для выбранного устройства");
+                }
+            }
+        }
+
+        if (filename.isEmpty())
+        {
             QByteArray ba;
             ba.append(reinterpret_cast<const char*>(&classId), 4);
             master->sendGlobalRequest(aidUpgradeStart, true, ba);
@@ -936,8 +962,10 @@ void MainWindow::upgrade(ObjnetMaster *master, unsigned long classId, unsigned c
         {
             upg->show();
         }
-        upg->logAppend(QString("firmware found: "+filename).toStdString());
+        upg->logAppend(QString("firmware found: " + filename + "\n").toStdString());
         upg->load(fw);
+        if (dev->busType() == Objnet::BusCan)
+            upg->setChunkSize(8); // hardcode!!
         upg->scan(netAddress);
     }
 }
@@ -958,11 +986,12 @@ void MainWindow::onDeviceMenu(QPoint p)
 //            return;
 
         ObjnetMaster *master = getMasterOfItem(item);
+        ObjnetDevice *dev = item->data(0, Qt::UserRole).value<ObjnetDevice*>();
 
         QAction *act1 = new QAction("Upgrade "+item->text(0)+" ("+QString::number(netaddr)+")", this);
-        connect(act1, &QAction::triggered, [=](){this->upgrade(master, cid, netaddr);});
+        connect(act1, &QAction::triggered, [=](){this->upgrade(dev);});//{this->upgrade(master, cid, netaddr);});
         QAction *act2 = new QAction("Upgrade all of "+item->text(0)+" ("+item->text(3)+")", this);
-        connect(act2, &QAction::triggered, [=](){this->upgrade(master, cid);});
+        connect(act2, &QAction::triggered, [=](){this->upgrade(dev, true);});//{this->upgrade(master, cid);});
         QMenu menu(this);
         menu.addAction(act1);
         menu.addAction(act2);

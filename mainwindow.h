@@ -19,8 +19,8 @@
 #include "udponbinterface.h"
 #endif
 
-#include "objnetmaster.h"
 #include "objnetnode.h"
+#include "objnetmaster.h"
 
 #include "objtable.h"
 #include "plotwidget.h"
@@ -43,7 +43,7 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
+    explicit MainWindow(bool minimized = false, QWidget *parent = nullptr);
     ~MainWindow();
 
 protected:
@@ -56,6 +56,8 @@ private:
     QPushButton *mLogEnableBtn, *btnResetStat;
     
     QTextEdit *editLog;
+
+    bool m_minimized = false;
 
     struct APILogger final: public API::Server::ILogger
     {
@@ -154,7 +156,8 @@ private slots:
 
     void onDevReady();
 
-    void upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress=0);
+//    void upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress=0);
+    void upgrade(ObjnetDevice *dev, bool all=false);
 
     void onBindTest(int var);
 

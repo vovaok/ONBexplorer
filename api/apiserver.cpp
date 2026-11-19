@@ -45,8 +45,11 @@ void Server::addDevice(ObjnetDevice* dev)
   connect(dev,  &ObjnetDevice::objectGroupReceived, 
           this, &Server::onSampleReceived);
 
-  //dev->requestMetaInfo();
-  //dev->requestObjects();
+  if (!dev->isReady())
+  {
+//    dev->requestMetaInfo();
+//    dev->requestObjects();
+  }
 }
 
 void Server::onObjectReceived(QString name, QVariant)
@@ -136,6 +139,11 @@ void Server::task()
 
     while(psock->isOpen() && !_the_endec)
     {
+        if (psock->bytesAvailable() <= 0)
+        {
+            psock->waitForReadyRead(1);
+            continue;
+        }
       if(peekAll(psock, buf.data(), 2) < 0) break;
       uint16_t in_sz = *reinterpret_cast<uint16_t*>(buf.data());
 
@@ -329,6 +337,33 @@ void Server::task()
         buf[sz - 1] = 0;
 
         writeAll(psock, buf.data(), sz);
+        break;
+      }
+
+      // <-- | sz | op | dev + \0 |
+      // --> | sz | op |
+      case FetchDevice:
+      {
+        if (in_sz < 2 + 1 + 2)
+        {
+          sendError(psock, "Parse error");
+          break;
+        }
+
+        ObjnetDevice* dev = getDevice(buf.data() + 3);
+        if (!dev) { sendError(psock, "No device"); break; }
+
+        if (!dev->isInfoValid())
+            dev->requestMetaInfo();
+        else if (!dev->isReady())
+          for (int i = 0; i < dev->objectCount(); i++)
+            if (!dev->objectInfo(i) || !dev->objectInfo(i)->isValid())
+                dev->requestObjectInfo(i);
+
+        *reinterpret_cast<uint16_t*>(buf.data()) = 3;
+        buf[2] = FetchDevice;
+
+        writeAll(psock, buf.data(), 3);
         break;
       }
       

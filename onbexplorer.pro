@@ -20,13 +20,13 @@ CONFIG(static, static|shared) {
     DESTDIR = $$DESTDIR/../bin
 }
 
-CONFIG += c++14
+CONFIG += c++17
 
 # Uncomment supported ONB interfaces
 DEFINES += ONB_SERIAL
 #DEFINES += ONB_USBHID
 DEFINES += ONB_UDP
-DEFINES += ONB_VIRTUAL
+#DEFINES += ONB_VIRTUAL
 
 COMPONENTS = $$(COMPONENTS5)
 #message($$DESTDIR)
