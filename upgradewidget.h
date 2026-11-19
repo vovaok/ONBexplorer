@@ -34,6 +34,8 @@ public:
     static bool checkClass(const QByteArray &firmware, unsigned long cid);
     void logAppend(string s);
 
+    void setChunkSize(int sz = 0) {if (upg) upg->setChunkSize(sz);}
+
     void scan(unsigned char netaddr);
 
 private slots:

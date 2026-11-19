@@ -156,7 +156,8 @@ private slots:
 
     void onDevReady();
 
-    void upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress=0);
+//    void upgrade(ObjnetMaster *master, unsigned long classId, unsigned char netAddress=0);
+    void upgrade(ObjnetDevice *dev, bool all=false);
 
     void onBindTest(int var);
 
