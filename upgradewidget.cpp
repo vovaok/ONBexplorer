@@ -91,6 +91,7 @@ void UpgradeWidget::start()
 
 void UpgradeWidget::onFinish()
 {
+    pb->setValue(100);
     scanBtn->setEnabled(true);
     startBtn->setEnabled(true);
 }

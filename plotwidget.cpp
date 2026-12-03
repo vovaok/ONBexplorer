@@ -1,4 +1,5 @@
 #include "plotwidget.h"
+#include "helpers.h"
 
 PlotWidget::PlotWidget(QWidget *parent) :
     QWidget(parent),
@@ -177,6 +178,7 @@ void PlotWidget::dragEnterEvent(QDragEnterEvent *event)
 
 void PlotWidget::dragMoveEvent(QDragMoveEvent *event)
 {
+    Q_UNUSED(event);
 //    qDebug() << "drag move";
 }
 
@@ -210,7 +212,7 @@ void PlotWidget::dropEvent(QDropEvent *event)
         regDevice(dev);
 
         QStringList names;
-        for (int i=0; i<cnt; i++)
+        for (uint i=0; i<cnt; i++)
         {
             //regObject(dev, objlist[i]);
             names << objlist[i]->name();
@@ -230,7 +232,9 @@ void PlotWidget::dropEvent(QDropEvent *event)
             addObjname(ser, objname, 0);// obj->isArray()? obj->wCount(): 0);
         }
 
-        dev->autoGroupRequest(1, names.toVector().toStdVector());
+//        dev->autoGroupRequest(1, names.toVector().toStdVector());
+        std::vector<QString> stdNames(names.begin(), names.end());
+        dev->autoGroupRequest(1, stdNames);
 
         event->acceptProposedAction();
         return;
@@ -245,10 +249,10 @@ void PlotWidget::regDevice(ObjnetDevice *dev)
     if (!mDevices.contains(ser))
     {
         mDevices[ser] = dev->name();// + "[" + QString::number(dev->busAddress()) + "]";
-        QString serstr = QString().sprintf("(%08X)", (unsigned int)ser);
+        QString serstr = QString("(%1)").arg(toHex(ser));
         QLabel *devname = new QLabel(mDevices[ser] + " " + serstr);
         devname->setProperty("serial", (unsigned int)ser);
-        int row = mNamesLay->rowCount();
+//        int row = mNamesLay->rowCount();
         mNamesLay->addRow(devname);
 //            mNamesLay->addWidget(devname, row, 0, 1, 4);
     }
@@ -308,20 +312,20 @@ void PlotWidget::addObjname(unsigned long serial, QString objname, int childCoun
     spin->setRange(1, 1000);
     //spin->setValue(100);
     spin->setFixedWidth(60);
-    connect(spin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), [=](int val){emit periodChanged(serial, objname, val);});
+    connect(spin, static_cast<void (QSpinBox::*)(int)>(&QSpinBox::valueChanged), this, [=](int val){emit periodChanged(serial, objname, val);});
 
     QComboBox *combo = new QComboBox();
     combo->addItems(QStringList() << "×0.001" << "×0.01" << "×0.1" << "×1" << "×10" << "×100" << "×1000");
     combo->setFixedWidth(60);
     combo->setCurrentIndex(3);
-    connect(combo, &QComboBox::currentTextChanged, [=](QString text)
+    connect(combo, &QComboBox::currentTextChanged, this, [=](QString text)
     {
-        m_zoomY[graphname] = text.mid(1).toFloat();
+        m_zoomY[graphname] = text.midRef(1).toFloat();
     });
 
     QPushButton *removeBtn = new QPushButton("×");
     removeBtn->setFixedSize(16, 16);
-    connect(removeBtn, &QPushButton::clicked, [=](){removeObjname(serial, objname); emit periodChanged(serial, objname, 0);}); // disable auto-request
+    connect(removeBtn, &QPushButton::clicked, this, [=](){removeObjname(serial, objname); emit periodChanged(serial, objname, 0);}); // disable auto-request
 
 //    mNamesLay->addWidget(chk, row, 0);
 //    mNamesLay->addWidget(lbl, row, 1);
@@ -351,7 +355,7 @@ void PlotWidget::addObjname(unsigned long serial, QString objname, int childCoun
         QCheckBox *chk1 = new QCheckBox(itemname);
         childChecks << chk1;
         chk1->setChecked(true);
-        connect(chk1, &QCheckBox::toggled, [=](bool checked)
+        connect(chk1, &QCheckBox::toggled, this, [=](bool checked)
         {
             mGraph->setGraphVisible(mDevices[serial] + "." + itemname, checked);
 //            mGraph->resetBounds();
@@ -425,7 +429,7 @@ int PlotWidget::getRow(unsigned long serial, QString objname)
         QLayoutItem *labelItem = mNamesLay->itemAt(row, QFormLayout::LabelRole);
         if (spanItem && spanItem->widget())
         {
-            if (spanItem->widget()->property("serial").toInt() == serial)
+            if ((uint32_t)spanItem->widget()->property("serial").toInt() == serial)
                 devfound = true;
             else if (devfound)
                 return row;
@@ -614,7 +618,7 @@ void PlotWidget::updateTimedObject(QString name, uint32_t timestamp, QVariant va
                 addPoint(graphname, mTime, value.toFloat());
             else if (list.isEmpty()) // this is mapa
             {
-                for (QString key: map.keys())
+                for (const QString &key: map.keys())
                 {
                     addPoint(graphname+"."+key, mTime, map[key].toFloat());
                 }

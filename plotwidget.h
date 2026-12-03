@@ -32,7 +32,7 @@ private:
     QMap<QString, float> m_zoomY;
     QMap<QString, float> m_history;
 
-    int mTimestamp0;
+    uint32_t mTimestamp0;
     float mTime;
 
     bool m_acceptPoints = true;

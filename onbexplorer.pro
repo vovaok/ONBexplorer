@@ -64,6 +64,7 @@ HEADERS  += mainwindow.h \
 #    $$COMPONENTS/commlib/serialportwidget.h \
 #    $$COMPONENTS/onb/serialonbinterface.h \
     analyzerwidget.h \
+    helpers.h \
     objlogger.h \
     plotwidget.h \
     upgradewidget.h \

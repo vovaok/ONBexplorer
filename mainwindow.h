@@ -123,7 +123,6 @@ private:
     API::Server server;
 
     void logMessage(ulong id, QByteArray &data, bool dir=0);
-    QString ba2str(const QByteArray &ba);
     int getRootId(ObjnetMaster *mas);
     ObjnetMaster *getMasterOfItem(QTreeWidgetItem *item);
 
@@ -136,8 +135,8 @@ private slots:
 //    void onObjectReceive(QString name, QVariant value);
     void changeLayout(Qt::Orientation orient);
 
-    void onMessage(ulong id, QByteArray &data);
-    void onMessageSent(ulong id, QByteArray &data);
+//    void onMessage(ulong id, QByteArray &data);
+//    void onMessageSent(ulong id, QByteArray &data);
 
     void logMessage(QString message);
     void logMessage(QString netname, const CommonMessage &msg);

@@ -65,7 +65,7 @@ void ObjLogger::dragEnterEvent(QDragEnterEvent *event)
 
 void ObjLogger::dragMoveEvent(QDragMoveEvent *event)
 {
-
+    Q_UNUSED(event);
 }
 
 void ObjLogger::dropEvent(QDropEvent *event)
@@ -100,7 +100,7 @@ void ObjLogger::dropEvent(QDropEvent *event)
         m_device = dev;
 
         QStringList names;
-        for (int i=0; i<cnt; i++)
+        for (uint i=0; i<cnt; i++)
             names << objlist[i]->name();
 
         m_list->addItems(names);
@@ -144,7 +144,7 @@ void ObjLogger::sendRequest()
     for (int i=0; i<m_list->count(); i++)
         names << m_list->item(i)->text();
     if (m_device)
-        m_device->groupedRequest(names.toVector().toStdVector());
+        m_device->groupedRequest(std::vector<QString>(names.begin(), names.end()));
 }
 
 void ObjLogger::updateObjectGroup(QVariantMap values)

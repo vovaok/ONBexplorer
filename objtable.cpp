@@ -1,4 +1,6 @@
 #include "objtable.h"
+#include "helpers.h"
+
 #undef ByteArray
 
 ObjTable::ObjTable(ObjnetDevice *dev, QWidget *parent) :
@@ -191,7 +193,7 @@ void ObjTable::updateItem(QStandardItem *parentItem, QString name, QVariant valu
             m_flag = false;
             if (item->hasChildren())
             {
-                if (value.type() == QMetaType::QVariantList)
+                if (value.type() == static_cast<QVariant::Type>(QMetaType::QVariantList))
                 {
                     QVariantList vlist = value.toList();
                     for (int i=0; i<vlist.size(); i++)
@@ -200,11 +202,13 @@ void ObjTable::updateItem(QStandardItem *parentItem, QString name, QVariant valu
                         updateItem(item, key, vlist[i]);
                     }
                 }
-                else if (value.type() == QMetaType::QVariantMap)
+                else if (value.type() == static_cast<QVariant::Type>(QMetaType::QVariantMap))
                 {
                     QVariantMap vmap = value.toMap();
-                    for (QString key: vmap.keys())
-                        updateItem(item, key, vmap[key]);
+//                    for (QString &key: vmap.keys())
+//                        updateItem(item, key, vmap[key]);
+                    for (auto it = vmap.cbegin(); it != vmap.cend(); ++it)
+                        updateItem(item, it.key(), it.value());
                 }
             }
             break;
@@ -221,6 +225,7 @@ void ObjTable::updateObject(QString name, QVariant value)
 
 void ObjTable::updateTimedObject(QString name, uint32_t timestamp, QVariant value)
 {
+    Q_UNUSED(timestamp);
 //    if (timestamp)
     updateObject(name, value);
 }
@@ -277,17 +282,17 @@ void ObjTable::itemChanged(QStandardItem *item)
 QString ObjTable::valueToString(QVariant value)
 {
     QString val;
+    QMetaType::Type mt = static_cast<QMetaType::Type>(value.type());
     if (!value.isValid())
         return "<invalid>";
     if (value.type() == QVariant::ByteArray)
         val = value.toByteArray().toHex();
-    else if (value.type() == QMetaType::Float)
+    else if (mt == QMetaType::Float)
     {
         val = QString::number(value.toFloat());
     }
-    else// if (value.type() == QVariant::String)
+    else
     {
-        QMetaType::Type mt = static_cast<QMetaType::Type>(value.type());
         if (mt == QMetaType::SChar)
         {
             value = value.toInt();
@@ -300,25 +305,27 @@ QString ObjTable::valueToString(QVariant value)
 //        }
         else if (mt == QMetaType::UChar)
         {
-            val = QString().sprintf("0x%02X", value.toInt());
+            val = toHex0x((uint8_t)value.toInt());
         }
         else if (mt == QMetaType::UShort)
         {
-            val = QString().sprintf("0x%04X", value.toInt());
+            val = toHex0x((uint16_t)value.toInt());
         }
         else if (mt == QMetaType::ULong)
         {
-            val = QString().sprintf("0x%08X", value.toInt());
+            val = toHex0x((uint32_t)value.toInt());
         }
         else if (mt == QMetaType::QVector3D)
         {
             QVector3D v = value.value<QVector3D>();
-            val = QString().sprintf("(x=%.3f, y=%.3f, z=%.3f)", v.x(), v.y(), v.z());
+            val = QString("(x=%1, y=%2, z=%3)")
+                      .arg(v.x(), 3).arg(v.y(), 3).arg(v.z(), 3);
         }
         else if (mt == QMetaType::QQuaternion)
         {
             QQuaternion q = value.value<QQuaternion>();
-            val = QString().sprintf("(w=%.3f, x=%.3f, y=%.3f, z=%.3f)", q.scalar(), q.x(), q.y(), q.z());
+            val = QString("(w=%1, x=%2, y=%3, z=%4)")
+                      .arg(q.scalar(), 3).arg(q.x(), 3).arg(q.y(), 3).arg(q.z(), 3);
         }
         else if (mt == QMetaType::QStringList)
         {
@@ -328,7 +335,7 @@ QString ObjTable::valueToString(QVariant value)
         {
             QStringList items;
             QVariantList vlist = value.toList();
-            for (QVariant v: vlist)
+            for (const QVariant &v: vlist)
                 items << valueToString(v);
             val = QString("[%1]").arg(items.join(", "));
         }
@@ -336,7 +343,7 @@ QString ObjTable::valueToString(QVariant value)
         {
             QStringList items;
             QVariantMap vmap = value.toMap();
-            for (QString key: vmap.keys())
+            for (const QString &key: vmap.keys())
                 items << QString("%1: %2").arg(key).arg(valueToString(vmap[key]));
             val = QString("{%1}").arg(items.join(", "));
         }

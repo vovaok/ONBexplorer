@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
+#include "helpers.h"
 
 MainWindow::MainWindow(bool minimized, QWidget *parent) :
     QMainWindow(parent),
@@ -320,6 +321,7 @@ MainWindow::~MainWindow()
 
 void MainWindow::closeEvent(QCloseEvent *e)
 {
+    Q_UNUSED(e);
     server.stop();
 }
 
@@ -332,23 +334,23 @@ void MainWindow::resizeEvent(QResizeEvent *e)
 }
 //---------------------------------------------------------------------------
 
-void MainWindow::onMessage(ulong id, QByteArray &data)
-{
-    QString strid;
-    strid.sprintf("%08X", (unsigned int)id);
-    QString strdata;
-    for (int i=0; i<data.size(); i++)
-    {
-        QString s;
-        unsigned char byte = data[i];
-        s.sprintf("%02X ", byte);
-        strdata += s;
-    }
-    logMessage(id, data);
-}
+//void MainWindow::onMessage(ulong id, QByteArray &data)
+//{
+//    QString strid;
+//    strid.sprintf("%08X", (unsigned int)id);
+//    QString strdata;
+//    for (int i=0; i<data.size(); i++)
+//    {
+//        QString s;
+//        unsigned char byte = data[i];
+//        s.sprintf("%02X ", byte);
+//        strdata += s;
+//    }
+//    logMessage(id, data);
+//}
 
-void MainWindow::onMessageSent(ulong id, QByteArray &data)
-{
+//void MainWindow::onMessageSent(ulong id, QByteArray &data)
+//{
 //    if (!can->isActive())
 //        return;
 //    QString strid;
@@ -364,7 +366,7 @@ void MainWindow::onMessageSent(ulong id, QByteArray &data)
 //    //editId->setText(strid);
 //    //editData->setText(strdata);
 //    logMessage(id, data, 1);
-}
+//}
 //---------------------------------------------------------------------------
 
 void MainWindow::logMessage(QString message)
@@ -374,16 +376,8 @@ void MainWindow::logMessage(QString message)
 
 void MainWindow::logMessage(ulong id, QByteArray &data, bool dir)
 {
-    QString strid;
-    strid.sprintf("%08X", (unsigned int)id);
-    QString strdata;
-    for (int i=0; i<data.size(); i++)
-    {
-        QString s;
-        unsigned char byte = data[i];
-        s.sprintf("%02X ", byte);
-        strdata += s;
-    }
+    QString strid = toHex(id);
+    QString strdata = data.toHex(' ');
     QString strdir = dir? " &lt;&lt; ": " >> ";
     QString text = strid + strdir + strdata;
     if (dir)
@@ -394,8 +388,7 @@ void MainWindow::logMessage(ulong id, QByteArray &data, bool dir)
         sent++;
     else
         received++;
-    QString srtext;
-    srtext.sprintf("Sent=%d, received=%d", sent, received);
+    QString srtext = QString("Sent=%1, received=%2").arg(sent).arg(received);
     status2->setText(srtext);
 }
 
@@ -411,16 +404,15 @@ void MainWindow::logMessage(QString netname, const CommonMessage &msg)
     if (chkSuppressPolling->isChecked() && (msg.rawId() == 0x00800000 || msg.localId().oid == svcEcho))
         return;
 
-    QString text;
-    text.sprintf("[%d] ", static_cast<int>(mEtimer.elapsed()));
+    QString text = QString("[%1] ").arg(mEtimer.elapsed());
     text += netname + ": ";
-    QString sid = QString().sprintf("%08X", (unsigned int)msg.rawId());
-    QString sdata = ba2str(msg.data());
+    QString sid = toHex(msg.rawId());
+    QString sdata = msg.data().toHex(' ');
     if (msg.isGlobal())
     {
         text += "<b>" + sid + "</b>";
         if (!msg.data().isEmpty())
-            text += " : " + ba2str(msg.data());
+            text += " : " + msg.data().toHex(' ');
         if (msg.localId().mac == 0)
             text = "<font color=red>" + text + "</font>";
         else
@@ -437,19 +429,6 @@ void MainWindow::logMessage(QString netname, const CommonMessage &msg)
             text = "<font color=blue>" + text + "</font>";
     }
     editLog->append(text);
-}
-
-QString MainWindow::ba2str(const QByteArray &ba)
-{
-    QString res;
-    for (int i=0; i<ba.size(); i++)
-    {
-        QString s;
-        unsigned char byte = ba[i];
-        s.sprintf("%02X ", byte);
-        res += s;
-    }
-    return res;
 }
 //---------------------------------------------------------------------------
 
@@ -492,14 +471,14 @@ void MainWindow::onItemClick(QTreeWidgetItem *item, int column)
 
         mInfoBox->setTitle("Device info: " + dev->name());
         mEdits["Net address"]->setText(QString::number(dev->netAddress()));
-        mEdits["Class ID"]->setText(QString().sprintf("0x%08X", (unsigned int)dev->classId()));
+        mEdits["Class ID"]->setText(toHex0x(dev->classId()));
         mEdits["Name"]->setText(dev->name());
         mEdits["Full name"]->setText(dev->fullName());
-        mEdits["Serial"]->setText(QString().sprintf("0x%08X", (unsigned int)dev->serial()));
+        mEdits["Serial"]->setText(toHex0x(dev->serial()));
         mEdits["Version"]->setText(dev->versionString());
         mEdits["Build date"]->setText(dev->buildDate());
         mEdits["CPU info"]->setText(dev->cpuInfo());
-        mEdits["Burn count"]->setText(QString().sprintf("%d", dev->burnCount()));
+        mEdits["Burn count"]->setText(QString::number(dev->burnCount()));
         mEdits["Bus type"]->setText(dev->busTypeName());
         mEdits["Bus address"]->setText(QString::number(dev->busAddress()));
     }
@@ -596,7 +575,8 @@ void MainWindow::onTimer()
                 if (info->flags() & ObjectInfo::Volatile)
                     names << info->name();
             }
-            device->groupedRequest(names.toVector().toStdVector());
+            std::vector<QString> stdNames(names.begin(), names.end());
+            device->groupedRequest(stdNames);
         }
         setWindowTitle(device->fullName());
      }
@@ -636,7 +616,7 @@ void MainWindow::onDevAdded(unsigned char netAddress, const QByteArray &locData)
 {
     ObjnetMaster *master = qobject_cast<ObjnetMaster*>(sender());
 
-    logMessage("device added: netAddress="+QString().sprintf("0x%02X", netAddress)+"; loc = "+ba2str(locData));
+    logMessage("device added: netAddress="+toHex0x(netAddress)+"; loc = "+locData.toHex(' '));
 
     int rootId = getRootId(master);
     if (rootId < 0)
@@ -715,7 +695,7 @@ void MainWindow::onDevConnected(unsigned char netAddress)
     if (rootId < 0)
         return;
 
-    logMessage("device connected: netAddress="+QString().sprintf("0x%02X", netAddress));
+    logMessage("device connected: netAddress="+toHex0x(netAddress));
     QTreeWidgetItem *item = mItems.value(rootId+netAddress, 0L);
     if (item)
     {
@@ -761,7 +741,7 @@ void MainWindow::onDevDisconnected(unsigned char netAddress)
     if (rootId < 0)
         return;
 
-    logMessage("device disconnected: netAddress="+QString().sprintf("0x%02X", netAddress));
+    logMessage("device disconnected: netAddress="+toHex0x(netAddress));
     QTreeWidgetItem *item = mItems.value(rootId+netAddress, 0L);
     if (item)
     {
@@ -781,7 +761,7 @@ void MainWindow::onDevRemoved(unsigned char netAddress)
     if (master->device(netAddress) == device)
         device = 0L;
 
-    logMessage("device removed: netAddress="+QString().sprintf("0x%02X", netAddress));
+    logMessage("device removed: netAddress="+toHex0x(netAddress));
 
     QTreeWidgetItem *item = mItems.value(rootId+netAddress, 0L);
     if (item)
@@ -807,7 +787,7 @@ void MainWindow::onServiceMessageAccepted(unsigned char netAddress, unsigned cha
           case svcClass:
           {
             unsigned long classId = *reinterpret_cast<const unsigned long*>(data.data());
-            item->setText(3, QString().sprintf("%08X", (unsigned int)classId));
+            item->setText(3, toHex(classId));
             break;
           }
 
@@ -877,8 +857,7 @@ void MainWindow::upgrade(ObjnetDevice *dev, bool all)
     {
         QByteArray fw;
         QString filename;
-        QString classString;
-        classString.sprintf("0x%08X", classId);
+        QString classString = toHex(classId);
         QSettings sets;
         sets.beginGroup("firmwareCache");
 
@@ -956,7 +935,7 @@ void MainWindow::upgrade(ObjnetDevice *dev, bool all)
         if (!upg)
         {
             upg = new UpgradeWidget(master, this);
-            connect(upg, &UpgradeWidget::destroyed, [this](){upg = 0L;});
+            connect(upg, &UpgradeWidget::destroyed, this, [this](){upg = 0L;});
         }
         else
         {
@@ -981,17 +960,15 @@ void MainWindow::onDeviceMenu(QPoint p)
     if (item)
     {
         int netaddr = item->text(2).toInt();
-        unsigned long cid = QString("0x"+item->text(3)).toULong(0, 16);
-//        if (cid == 0xFFFFFFFF)
-//            return;
+//        unsigned long cid = QString("0x"+item->text(3)).toULong(0, 16);
 
-        ObjnetMaster *master = getMasterOfItem(item);
+//        ObjnetMaster *master = getMasterOfItem(item);
         ObjnetDevice *dev = item->data(0, Qt::UserRole).value<ObjnetDevice*>();
 
         QAction *act1 = new QAction("Upgrade "+item->text(0)+" ("+QString::number(netaddr)+")", this);
-        connect(act1, &QAction::triggered, [=](){this->upgrade(dev);});//{this->upgrade(master, cid, netaddr);});
+        connect(act1, &QAction::triggered, this, [=](){this->upgrade(dev);});//{this->upgrade(master, cid, netaddr);});
         QAction *act2 = new QAction("Upgrade all of "+item->text(0)+" ("+item->text(3)+")", this);
-        connect(act2, &QAction::triggered, [=](){this->upgrade(dev, true);});//{this->upgrade(master, cid);});
+        connect(act2, &QAction::triggered, this, [=](){this->upgrade(dev, true);});//{this->upgrade(master, cid);});
         QMenu menu(this);
         menu.addAction(act1);
         menu.addAction(act2);
@@ -1002,6 +979,7 @@ void MainWindow::onDeviceMenu(QPoint p)
 
 void MainWindow::onObjectMenu(QPoint p)
 {
+    Q_UNUSED(p);
 //    QStandardItem *item = mObjTable->itemAt(p);
 //    if (item)
 //    {
